@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rapport d’activité annuel – France Services</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --bg:#f3f5f8;
+      --card:#ffffff;
+      --text:#1f2937;
+      --muted:#6b7280;
+      --border:#e5e7eb;
+      --accent:#2563eb;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Arial,Helvetica,sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+    .container{
+      max-width:1240px;
+      margin:0 auto;
+      padding:24px;
+    }
+    .card{
+      background:var(--card);
+      border-radius:16px;
+      padding:20px;
+      margin-bottom:18px;
+      box-shadow:0 2px 10px rgba(0,0,0,.06);
+      border:1px solid transparent;
+    }
+    .header-title{
+      font-size:34px;
+      font-weight:700;
+      margin:0 0 8px 0;
+    }
+    .muted{color:var(--muted)}
+    .toolbar{
+      display:flex;
+      flex-wrap:wrap;
+      gap:12px;
+      align-items:end;
+    }
+    .field{
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      min-width:180px;
+    }
+    .field label{
+      font-size:13px;
+      color:var(--muted);
+    }
+    .field input,.field select{
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:10px 12px;
+      font-size:14px;
+      background:#fff;
+    }
+    .actions{
+      margin-left:auto;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    button{
+      border:0;
+      border-radius:10px;
+      padding:11px 14px;
+      cursor:pointer;
+      color:white;
+      background:var(--accent);
+      font-size:14px;
+    }
+    button.secondary{background:#374151}
+    .message{
+      display:none;
+      border-radius:12px;
+      padding:14px 16px;
+      margin-bottom:18px;
+      font-size:14px;
+    }
+    .error{
+      background:#fef2f2;
+      color:#991b1b;
+      border:1px solid #fecaca;
+    }
+    .success{
+      background:#f0fdf4;
+      color:#166534;
+      border:1px solid #bbf7d0;
+    }
+    .kpi-grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+      gap:16px;
+      margin-bottom:18px;
+    }
+    .kpi-card{
+      background:var(--card);
+      border-radius:16px;
+      padding:20px;
+      box-shadow:0 2px 10px rgba(0,0,0,.06);
+    }
+    .kpi-label{
+      font-size:14px;
+      color:var(--muted);
+      margin-bottom:8px;
+    }
+    .kpi-value{
+      font-size:36px;
+      font-weight:700;
+      line-height:1.1;
+    }
+    .chart-grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:18px;
+    }
+    canvas{
+      width:100% !important;
+      height:340px !important;
+    }
+    .pill{
+      display:inline-block;
+      margin:6px 8px 0 0;
+      padding:5px 10px;
+      border-radius:999px;
+      background:#eff6ff;
+      color:#1e40af;
+      font-size:12px;
+    }
+    .small{font-size:13px;color:var(--muted)}
+    ul{margin:0;padding-left:20px}
+    @media (max-width:900px){
+      .chart-grid{grid-template-columns:1fr}
+      .actions{margin-left:0}
+    }
+    @media print{
+      body{background:#fff}
+      .no-print{display:none !important}
+      .card,.kpi-card{box-shadow:none;border:1px solid #ddd}
+      .chart-grid{grid-template-columns:1fr}
+      button{display:none !important}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="card">
+      <h1 class="header-title">Rapport d’activité annuel – France Services</h1>
+      <div class="muted" id="periode">Chargement…</div>
+      <div id="filtersSummary"></div>
+    </section>
+
+    <section class="card no-print">
+      <div class="toolbar">
+        <div class="field">
+          <label for="dateStart">Date début</label>
+          <input id="dateStart" type="date">
+        </div>
+        <div class="field">
+          <label for="dateEnd">Date fin</label>
+          <input id="dateEnd" type="date">
+        </div>
+        <div class="field">
+          <label for="siteSelect">Nom de France Services</label>
+          <select id="siteSelect">
+            <option value="__ALL__">Tous les sites</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="topN">Top thématiques</label>
+          <select id="topN">
+            <option value="3">Top 3</option>
+            <option value="5" selected>Top 5</option>
+            <option value="10">Top 10</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button id="applyBtn">Appliquer les filtres</button>
+          <button id="resetBtn" class="secondary">Réinitialiser</button>
+          <button id="printBtn">Exporter en PDF</button>
+        </div>
+      </div>
+      <p class="small">Les filtres date et site s’appliquent à tout le document. Le choix Top 3 / 5 / 10 agit uniquement sur les thématiques.</p>
+    </section>
+
+    <div id="successBox" class="message success"></div>
+    <div id="errorBox" class="message error"></div>
+
+    <section id="kpis" class="kpi-grid"></section>
+
+    <section class="chart-grid">
+      <div class="card">
+        <h2>Évolution mensuelle des accompagnements</h2>
+        <canvas id="chartMois"></canvas>
+      </div>
+      <div class="card">
+        <h2>Accompagnements par France Services</h2>
+        <canvas id="chartSites"></canvas>
+      </div>
+      <div class="card">
+        <h2>Top thématiques d’accompagnement</h2>
+        <canvas id="chartThematiques"></canvas>
+      </div>
+      <div class="card">
+        <h2>Répartition par statut d’activité</h2>
+        <canvas id="chartStatut"></canvas>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Lecture rapide</h2>
+      <ul id="insights"></ul>
+    </section>
+  </div>
+
+  <script>
+    let rawData = [];
+    let charts = [];
+
+    function showBox(id, message){
+      const box = document.getElementById(id);
+      box.style.display = "block";
+      box.innerHTML = message;
+    }
+    function hideBoxes(){
+      document.getElementById("successBox").style.display = "none";
+      document.getElementById("errorBox").style.display = "none";
+    }
+
+    async function loadCSV(url){
+      const response = await fetch(url, {cache: "no-store"});
+      if(!response.ok){
+        throw new Error(`Impossible de charger ${url} (HTTP ${response.status}).`);
+      }
+      const text = await response.text();
+      return parseSemicolonCSV(text);
+    }
+
+    function parseSemicolonCSV(text){
+      const rows = [];
+      let row = [];
+      let value = "";
+      let inQuotes = false;
+
+      for(let i = 0; i < text.length; i++){
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if(ch === '"'){
+          if(inQuotes && next === '"'){
+            value += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if(ch === ';' && !inQuotes){
+          row.push(value);
+          value = "";
+        } else if((ch === '\n' || ch === '\r') && !inQuotes){
+          if(ch === '\r' && next === '\n') i++;
+          row.push(value);
+          value = "";
+          if(row.some(cell => cell !== "")) rows.push(row);
+          row = [];
+        } else {
+          value += ch;
+        }
+      }
+
+      if(value.length > 0 || row.length > 0){
+        row.push(value);
+        if(row.some(cell => cell !== "")) rows.push(row);
+      }
+
+      if(!rows.length) return [];
+      const headers = rows[0].map(h => (h || "").trim());
+
+      return rows.slice(1).map(cols => {
+        const obj = {};
+        headers.forEach((h, i) => {
+          obj[h] = (cols[i] ?? "").trim();
+        });
+        return obj;
+      });
+    }
+
+    function dateKeyFR(dateStr){
+      if(!dateStr) return null;
+      const datePart = dateStr.split(" ")[0];
+      const parts = datePart.split("/");
+      if(parts.length !== 3) return null;
+      const [jour, mois, annee] = parts;
+      if(!jour || !mois || !annee) return null;
+      return `${annee}-${mois.padStart(2,"0")}-${jour.padStart(2,"0")}`;
+    }
+
+    function monthKeyFR(dateStr){
+      const key = dateKeyFR(dateStr);
+      return key ? key.slice(0,7) : null;
+    }
+
+    function monthLabel(key){
+      const months = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+      const [y,m] = key.split("-");
+      return `${months[Number(m)-1]} ${y}`;
+    }
+
+    function formatFRDate(iso){
+      return iso ? iso.split("-").reverse().join("/") : "";
+    }
+
+    function formatNumber(n){
+      return new Intl.NumberFormat("fr-FR").format(Number(n) || 0);
+    }
+
+    function formatDecimal(n, digits=1){
+      return new Intl.NumberFormat("fr-FR", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      }).format(Number(n) || 0);
+    }
+
+    function uniqueCount(data, key){
+      return new Set(data.map(r => (r[key] || "").trim()).filter(Boolean)).size;
+    }
+
+    function groupCount(data, key){
+      const out = {};
+      data.forEach(r => {
+        const val = (r[key] || "Non renseigné").trim() || "Non renseigné";
+        out[val] = (out[val] || 0) + 1;
+      });
+      return out;
+    }
+
+    function sortEntriesDesc(obj){
+      return Object.entries(obj).sort((a,b) => b[1] - a[1]);
+    }
+
+    function topEntries(obj, n){
+      return sortEntriesDesc(obj).slice(0, n);
+    }
+
+    function destroyCharts(){
+      charts.forEach(c => c.destroy());
+      charts = [];
+    }
+
+    function setKPI(label, value){
+      const card = document.createElement("div");
+      card.className = "kpi-card";
+      card.innerHTML = `<div class="kpi-label">${label}</div><div class="kpi-value">${value}</div>`;
+      document.getElementById("kpis").appendChild(card);
+    }
+
+    function populateSiteSelect(data){
+      const select = document.getElementById("siteSelect");
+      const current = select.value;
+      const sites = [...new Set(data.map(r => (r.nom_FS || "").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+      select.innerHTML = '<option value="__ALL__">Tous les sites</option>';
+      sites.forEach(site => {
+        const opt = document.createElement("option");
+        opt.value = site;
+        opt.textContent = site;
+        select.appendChild(opt);
+      });
+      if([...select.options].some(o => o.value === current)) select.value = current;
+    }
+
+    function setDefaultDates(data){
+      const dates = data.map(r => dateKeyFR(r.date_creation)).filter(Boolean).sort();
+      if(!dates.length) return;
+      document.getElementById("dateStart").value = dates[0];
+      document.getElementById("dateEnd").value = dates[dates.length - 1];
+    }
+
+    function getFilters(){
+      return {
+        start: document.getElementById("dateStart").value || null,
+        end: document.getElementById("dateEnd").value || null,
+        site: document.getElementById("siteSelect").value || "__ALL__",
+        topN: Number(document.getElementById("topN").value || 5)
+      };
+    }
+
+    function applyFiltersToData(data, filters){
+      return data.filter(r => {
+        const d = dateKeyFR(r.date_creation);
+        if(!d) return false;
+        if(filters.start && d < filters.start) return false;
+        if(filters.end && d > filters.end) return false;
+        if(filters.site !== "__ALL__" && (r.nom_FS || "").trim() !== filters.site) return false;
+        return true;
+      });
+    }
+
+    function renderSummary(filters, count){
+      document.getElementById("periode").textContent = `Période affichée : ${formatFRDate(filters.start)} au ${formatFRDate(filters.end)}`;
+      document.getElementById("filtersSummary").innerHTML = [
+        `<span class="pill">Du ${formatFRDate(filters.start)}</span>`,
+        `<span class="pill">Au ${formatFRDate(filters.end)}</span>`,
+        `<span class="pill">${filters.site === "__ALL__" ? "Tous les sites" : filters.site}</span>`,
+        `<span class="pill">Top thématiques ${filters.topN}</span>`,
+        `<span class="pill">${formatNumber(count)} lignes filtrées</span>`
+      ].join("");
+    }
+
+    function renderDashboard(filtered, filters){
+      destroyCharts();
+      document.getElementById("kpis").innerHTML = "";
+
+      const nbSites = new Set(filtered.map(r => (r.nom_FS || "").trim()).filter(Boolean)).size;
+      const nbAcc = filtered.length;
+      const nbUsers = uniqueCount(filtered, "id_usager");
+      const primo = filtered.filter(r => (r.primo_usager || "").toLowerCase().includes("oui")).length;
+      const partPrimo = nbAcc ? (primo / nbAcc) * 100 : 0;
+      const days = new Set(filtered.map(r => dateKeyFR(r.date_creation)).filter(Boolean));
+      const moyenneJour = days.size ? nbAcc / days.size : 0;
+
+      setKPI("Nombre de France Services", formatNumber(nbSites));
+      setKPI("Nombre total d’accompagnements", formatNumber(nbAcc));
+      setKPI("Nombre total d’usagers uniques", formatNumber(nbUsers));
+      setKPI("Moyenne d’accompagnements par jour", formatDecimal(moyenneJour));
+      setKPI("Part de primo-usagers", `${formatDecimal(partPrimo)} %`);
+
+      const byMonth = {};
+      filtered.forEach(r => {
+        const k = monthKeyFR(r.date_creation);
+        if(k) byMonth[k] = (byMonth[k] || 0) + 1;
+      });
+      const monthKeys = Object.keys(byMonth).sort();
+
+      const bySite = sortEntriesDesc(groupCount(filtered, "nom_FS"));
+      const byTheme = topEntries(groupCount(filtered, "thematique"), filters.topN);
+      const byStatus = sortEntriesDesc(groupCount(filtered, "statut_activite"));
+
+      charts.push(new Chart(document.getElementById("chartMois"), {
+        type: "line",
+        data: {
+          labels: monthKeys.map(monthLabel),
+          datasets: [{
+            label: "Accompagnements",
+            data: monthKeys.map(k => byMonth[k]),
+            borderWidth: 2,
+            tension: 0.2
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      }));
+
+      charts.push(new Chart(document.getElementById("chartSites"), {
+        type: "bar",
+        data: {
+          labels: bySite.map(x => x[0]),
+          datasets: [{
+            label: "Accompagnements",
+            data: bySite.map(x => x[1]),
+            borderWidth: 1
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, indexAxis: "y" }
+      }));
+
+      charts.push(new Chart(document.getElementById("chartThematiques"), {
+        type: "bar",
+        data: {
+          labels: byTheme.map(x => x[0]),
+          datasets: [{
+            label: "Nombre",
+            data: byTheme.map(x => x[1]),
+            borderWidth: 1
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, indexAxis: "y" }
+      }));
+
+      charts.push(new Chart(document.getElementById("chartStatut"), {
+        type: "pie",
+        data: {
+          labels: byStatus.map(x => x[0]),
+          datasets: [{
+            data: byStatus.map(x => x[1]),
+            borderWidth: 1
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      }));
+
+      const insights = document.getElementById("insights");
+      insights.innerHTML = "";
+      const bestSite = bySite[0];
+      const bestTheme = byTheme[0];
+      [
+        `Le réseau a traité ${formatNumber(nbAcc)} accompagnements sur la période filtrée.`,
+        `Le nombre d’usagers uniques estimé est de ${formatNumber(nbUsers)}.`,
+        `La part de primo-usagers atteint ${formatDecimal(partPrimo)} %.`,
+        bestSite ? `Le site le plus sollicité est ${bestSite[0]} avec ${formatNumber(bestSite[1])} accompagnements.` : "",
+        bestTheme ? `La thématique la plus fréquente est « ${bestTheme[0]} » avec ${formatNumber(bestTheme[1])} occurrences.` : ""
+      ].filter(Boolean).forEach(t => {
+        const li = document.createElement("li");
+        li.textContent = t;
+        insights.appendChild(li);
+      });
+
+      renderSummary(filters, filtered.length);
+    }
+
+    function applyCurrentFilters(){
+      const filters = getFilters();
+      const filtered = applyFiltersToData(rawData, filters);
+      renderDashboard(filtered, filters);
+    }
+
+    function resetFilters(){
+      setDefaultDates(rawData);
+      document.getElementById("siteSelect").value = "__ALL__";
+      document.getElementById("topN").value = "5";
+      applyCurrentFilters();
+    }
+
+    async function init(){
+      hideBoxes();
+      try{
+        rawData = await loadCSV("data/data.csv");
+        if(!rawData.length) throw new Error("Le fichier data/data.csv est vide ou illisible.");
+
+        const required = ["date_creation","nom_FS","id_usager","primo_usager"];
+        const headers = Object.keys(rawData[0] || {});
+        const missing = required.filter(col => !headers.includes(col));
+        if(missing.length) throw new Error(`Colonnes obligatoires manquantes : ${missing.join(", ")}.`);
+
+        rawData = rawData.filter(r => r.date_creation && r.nom_FS);
+        if(!rawData.length) throw new Error("Aucune ligne exploitable trouvée après filtrage initial.");
+
+        populateSiteSelect(rawData);
+        setDefaultDates(rawData);
+        applyCurrentFilters();
+        showBox("successBox", `CSV chargé avec succès : ${formatNumber(rawData.length)} lignes exploitables.`);
+      } catch(err){
+        console.error(err);
+        showBox("errorBox", `${err.message} Vérifie que le fichier <strong>data/data.csv</strong> existe, qu’il est séparé par des points-virgules et qu’il contient les colonnes attendues.`);
+      }
+    }
+
+    document.getElementById("applyBtn").addEventListener("click", applyCurrentFilters);
+    document.getElementById("resetBtn").addEventListener("click", resetFilters);
+    document.getElementById("printBtn").addEventListener("click", () => window.print());
+
+    init();
+  </script>
+</body>
+</html>
